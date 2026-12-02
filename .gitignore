@@ -32,3 +32,6 @@ firmware/**/build/
 
 # Cache Arduino IDE (berisi path & port COM lokal)
 .arduino-sketch-vault.json
+
+# Folder Simulink (lokal, tidak ikut di-commit)
+SIMULINK/

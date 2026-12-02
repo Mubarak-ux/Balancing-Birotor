@@ -22,6 +22,7 @@ from .hw_backend import (DATA_DIR, HAVE_SERIAL, HardwareBackend, list_ports,
 from . import presets
 from .processing_launcher import start_processing
 from .sim_backend import SimBackend
+from .sit_record import SitRecorder
 from .widgets.beam_view import BeamView
 from .widgets.controls import Card, GainBox, Metric, Param, ParamBox, Readout, Section
 from .widgets.dialogs import ask_text, confirm, notify
@@ -1003,6 +1004,11 @@ class MainWindow(QtWidgets.QMainWindow):
         b_folder.clicked.connect(self._open_data_dir)
         sec_rec.add(self.rec_status, 1, 0, 1, 3)
         sec_rec.add(b_folder, 1, 3, 1, 1)
+        # rekam otomatis untuk system identification (jadwal setpoint)
+        self.sit = SitRecorder(self, SP_LIMIT)
+        sec_rec.add(self.sit.edit, 2, 0, 1, 3)
+        sec_rec.add(self.sit.button, 2, 3, 1, 1)
+        sec_rec.add(self.sit.status, 3, 0, 1, 4)
         adv.addWidget(sec_rec)
 
         card.body.addWidget(self.hw_box)
@@ -1239,6 +1245,10 @@ class MainWindow(QtWidgets.QMainWindow):
     def _toggle_pid_run(self):
         self._set_pid_run(not self.pid_run, ask=True)
 
+    def pid_on_seconds(self):
+        """Lama PID menyala sejak TURN ON (0 jika mati)."""
+        return time.monotonic() - self._pid_t0 if self.pid_run else 0.0
+
     def _set_pid_run(self, on, ask=False):
         if on == self.pid_run:
             return
@@ -1266,6 +1276,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.btn_pid_run.setObjectName("HeroStop")
         else:
             self.pid_run = False
+            self.sit.cancel("PID dimatikan")
             if self.hw.is_open:
                 self.hw.send_pid(False)
                 self.hw.stop_motors()
