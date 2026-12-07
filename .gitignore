@@ -35,3 +35,10 @@ firmware/**/build/
 
 # Folder Simulink (lokal, tidak ikut di-commit)
 SIMULINK/
+
+# Folder ppt progress (lokal, tidak ikut di-commit)
+ppt progress/
+
+# Folder skill motion graphics & paper (lokal, tidak ikut di-commit)
+SKILL/motion-graphics-skills-main/
+PAPER/
