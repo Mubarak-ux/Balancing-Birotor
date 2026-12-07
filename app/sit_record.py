@@ -6,7 +6,8 @@ dihentikan sendiri. Format jadwal: "detik:setpoint, ..., detik:stop".
 
 from PySide6 import QtCore, QtWidgets
 
-DEFAULT_SCHEDULE = "0:0, 8:5, 16:0, 24:-5, 32:0, 40:stop"
+DEFAULT_SCHEDULE = ("0:0, 8:5, 16:-5, 25:3, 33:-3, 42:6, 50:0, 58:-6, "
+                    "67:4, 75:-4, 84:2, 92:0, 100:stop")
 PID_READY_S = 3.0       # jeda minimum sejak TURN ON (melewati soft-start)
 
 

@@ -900,15 +900,23 @@ class MainWindow(QtWidgets.QMainWindow):
         # ditempatkan di bagian bawah kartu "Kontrol PID" oleh _build_panel
         # (hanya tampil di mode hardware). Limit aktif -> ESP32 mematikan PID.
         self.lim_box = QtWidgets.QWidget()
-        lim_l = QtWidgets.QHBoxLayout(self.lim_box)
-        lim_l.setContentsMargins(0, 4, 0, 0)
+        lim_v = QtWidgets.QVBoxLayout(self.lim_box)
+        lim_v.setContentsMargins(0, 4, 0, 0)
+        lim_v.setSpacing(6)
+        lim_l = QtWidgets.QHBoxLayout()
         lim_l.setSpacing(8)
+        lim_v.addLayout(lim_l)
         self.lbl_lim_ccw = QtWidgets.QLabel()
         self.lbl_lim_cw = QtWidgets.QLabel()
         for lb in (self.lbl_lim_cw, self.lbl_lim_ccw):     # CW kiri, CCW kanan
             lb.setAlignment(Qt.AlignCenter)
             lb.setMinimumHeight(28)
             lim_l.addWidget(lb, 1)
+        # aktif/nonaktif fungsi limit switch (selalu AKTIF setiap GUI dibuka)
+        self.btn_lim = QtWidgets.QPushButton()
+        self.btn_lim.clicked.connect(self._toggle_limit)
+        lim_v.addWidget(self.btn_lim)
+        self._refresh_limit_button()
         tip = ("Limit switch {}. Biru = bebas, biru tua = tertekan / kabel putus,\n"
                "abu-abu = belum ada data. Saat tertekan, ESP32 mematikan PID dan motor.")
         self.lbl_lim_ccw.setToolTip(tip.format("CCW (IO32)"))
@@ -1309,9 +1317,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # 1) limit switch: dari pesan ESP32 ATAU status telemetri (cadangan bila
         #    baris pesan hilang di serial). Dicek paling dulu.
+        #    Saat limit switch dinonaktifkan, status tertekan bukan penyebab.
         lim_msg = next((l for l in lines if "limit switch" in l), "")
-        ccw = bool(re.search(r"\bCCW\b", lim_msg)) or bool(hw.limit_ccw)
-        cw = bool(re.search(r"\bCW\b", lim_msg)) or bool(hw.limit_cw)
+        ccw = bool(re.search(r"\bCCW\b", lim_msg)) or bool(hw.limit_on and hw.limit_ccw)
+        cw = bool(re.search(r"\bCW\b", lim_msg)) or bool(hw.limit_on and hw.limit_cw)
         if lim_msg or ccw or cw:
             side = "CW + CCW" if (cw and ccw) else "CW" if cw else "CCW" if ccw else ""
             return f"Limit switch {side} tertekan.\nMotor dimatikan.".replace("  ", " ")
@@ -1440,6 +1449,38 @@ class MainWindow(QtWidgets.QMainWindow):
         os.makedirs(DATA_DIR, exist_ok=True)
         QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(DATA_DIR))
 
+    def _toggle_limit(self):
+        hw = self.hw
+        if hw.limit_on:
+            if not confirm(
+                    self, "Nonaktifkan limit switch?",
+                    "ESP32 tidak lagi mematikan motor saat limit switch tertekan.",
+                    points=(f"Pengganti: motor mati jika sudut melebihi "
+                            f"{hw.cutoff_deg:.0f}° (batas software)",
+                            "PID hanya bisa dinyalakan jika |sudut| ≤ 30°",
+                            "Kembali AKTIF otomatis saat GUI dibuka lagi"),
+                    level="warn", ok_text="Nonaktifkan"):
+                return
+            hw.limit_on = False
+        else:
+            hw.limit_on = True
+        if self.pid_run:
+            hw.send_pid(True)               # langsung berlaku, tidak menunggu heartbeat
+        self._refresh_limit_button()
+        self._update_limit_labels()
+
+    def _refresh_limit_button(self):
+        on = self.hw.limit_on
+        self.btn_lim.setText("Limit switch: AKTIF" if on else "Limit switch: NONAKTIF")
+        self.btn_lim.setObjectName("" if on else "Danger")
+        self.btn_lim.style().unpolish(self.btn_lim)
+        self.btn_lim.style().polish(self.btn_lim)
+        self.btn_lim.setToolTip(
+            "Klik untuk menonaktifkan. Pengganti: batas sudut software "
+            f"{self.hw.cutoff_deg:.0f}°." if on else
+            "Limit switch diabaikan ESP32. Klik untuk mengaktifkan lagi.\n"
+            "Firmware esp32_pid harus versi terbaru (upload ulang).")
+
     def _update_limit_labels(self):
         hw = self.hw
         live = hw.is_open and hw.receiving
@@ -1459,7 +1500,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 fg, bg = "#FFFFFF", INK             # tertekan: biru tua (seperti Connect)
             else:
                 fg, bg = "#FFFFFF", ACCENT          # tidak tertekan: biru
-            lb.setText(name)
+            lb.setText(name if hw.limit_on else f"{name} (diabaikan)")
             lb.setStyleSheet(f"color: {fg}; background: {bg}; border: 1px solid {BORDER}; "
                              "border-radius: 6px; font-weight: 600;")
 

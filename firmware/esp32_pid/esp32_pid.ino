@@ -15,9 +15,10 @@
  *        satuan: Kp %/deg, Ki %/(deg.s), Kd %/(deg/s)   (sama dengan GUI)
  *
  * PERINTAH (akhiri newline):
- *   P,<on>,<sp_raw>,<kp>,<ki>,<kd>,<dir>[,<cutoff_deg>,<cutoff_on>[,<trim>]]
+ *   P,<on>,<sp_raw>,<kp>,<ki>,<kd>,<dir>[,<cutoff_deg>,<cutoff_on>[,<trim>[,<lim_on>]]]
  *        heartbeat PID (kirim tiap <=100 ms). cutoff_deg 29..33, cutoff_on 1/0
  *        (0 = batas mati sudut dimatikan; failsafe & data IMU tetap aktif).
+ *        lim_on 1/0 (0 = limit switch diabaikan; tidak dikirim = aktif).
  *        on=1 aktif / 0 mati, sp_raw = setpoint di bingkai sudut firmware (deg),
  *        dir = +1 / -1 (tanda bingkai tampilan GUI terhadap sudut firmware).
  *   M,<kiri>,<kanan>   manual (hanya saat PID mati)
@@ -33,7 +34,8 @@
  *   - PID hanya boleh dinyalakan jika |theta| <= START_MAX_DEG.
  *   - Limit switch (IO32/IO33) tertekan atau kabel putus -> PID mati, motor 0.
  *     PID baru bisa dinyalakan lagi setelah GUI mengirim OFF (P,0) dan
- *     kedua limit switch bebas.
+ *     kedua limit switch bebas. GUI bisa menonaktifkan fungsi ini (lim_on = 0);
+ *     status switch tetap dikirim di kolom 16.
  *   - PID dijepit 0..Fmax (Fmax <= 20 %). Tes manual (M) dijepit 0..100 %.
  * ============================================================================
  */
@@ -122,7 +124,7 @@ bool ledState = false;
 float thrL = 0, thrR = 0;
 float fmaxPct = 15.0f;             // F-max aktif (8..20 %), default 15, diatur dari GUI
 uint32_t lastCmdMs = 0;
-char cmdBuf[64];
+char cmdBuf[96];
 uint8_t cmdLen = 0;
 
 // PID
@@ -130,6 +132,7 @@ bool  pidOn = false;
 uint8_t limitBits = 0;              // bit0 = CCW, bit1 = CW (sudah di-debounce)
 uint8_t limitCnt  = 0;              // hitungan sampel berturut-turut limit aktif
 bool  limitLatched = false;         // true = PID dimatikan limit; tunggu P,0 dari GUI
+bool  limitOn = true;               // false = limit switch diabaikan (diatur GUI)
 float spRaw = 0, kp = 0, ki = 0, kd = 0;
 float dirS = 1.0f;
 float cutoffDeg = CUTOFF_DEG;       // batas mati sudut (diatur GUI, 29..33 deg)
@@ -215,16 +218,23 @@ void calibrateGyro();
 
 void handleCommand(const char *s) {
   if (s[0] == 'P' && s[1] == ',') {
-    int on = 0, cOn = 1; float sp = 0, a = 0, b = 0, c = 0, d = 1, cDeg = CUTOFF_DEG, tr = 0;
-    int n = sscanf(s + 2, "%d,%f,%f,%f,%f,%f,%f,%d,%f", &on, &sp, &a, &b, &c, &d, &cDeg, &cOn, &tr);
+    int on = 0, cOn = 1, lOn = 1; float sp = 0, a = 0, b = 0, c = 0, d = 1, cDeg = CUTOFF_DEG, tr = 0;
+    int n = sscanf(s + 2, "%d,%f,%f,%f,%f,%f,%f,%d,%f,%d", &on, &sp, &a, &b, &c, &d, &cDeg, &cOn,
+                   &tr, &lOn);
     if (n >= 6) {
       if (n >= 8) {                       // batas mati sudut dari GUI
         cutoffDeg = constrain(cDeg, CUTOFF_MIN_DEG, CUTOFF_MAX_DEG);
         cutoffOn = (cOn != 0);
       }
       if (n >= 9) trimU = constrain(tr, -60.0f, 60.0f);   // trim / feedforward
+      bool lim = (n >= 10) ? (lOn != 0) : true;          // tidak dikirim = aktif
+      if (lim != limitOn) {
+        limitOn = lim;
+        if (!limitOn) limitLatched = false;
+        Serial.println(limitOn ? "Limit switch AKTIF." : "Limit switch NONAKTIF (diabaikan).");
+      }
       if (on) {
-        if (!pidOn && (limitLatched || limitBits)) {
+        if (!pidOn && limitOn && (limitLatched || limitBits)) {
           // jangan nyala lagi sendiri setelah limit switch memicu
           static uint32_t lastLimMsgMs = 0;
           if (millis() - lastLimMsgMs > 1000) {
@@ -513,7 +523,7 @@ void loop() {
   if (raw) { if (limitCnt < LIMIT_DEBOUNCE) limitCnt++; }
   else limitCnt = 0;
   limitBits = (limitCnt >= LIMIT_DEBOUNCE) ? raw : 0;
-  if (limitBits && pidOn) {
+  if (limitBits && pidOn && limitOn) {
     limitLatched = true;
     pidOff((limitBits & 1) ? ((limitBits & 2) ? "limit switch CCW+CW tertekan"
                                               : "limit switch CCW (IO32) tertekan")

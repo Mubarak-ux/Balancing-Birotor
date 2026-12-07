@@ -108,6 +108,9 @@ class HardwareBackend:
         # ditangani limit switch. Nilai tetap dikirim agar protokol firmware sama.
         self.cutoff_deg = 32.0
         self.cutoff_on = False
+        # Limit switch bisa dinonaktifkan dari GUI. Selama nonaktif, batas mati
+        # sudut (cutoff_deg) dinyalakan sebagai pengaman pengganti.
+        self.limit_on = True
         self.trim = 0.0          # feedforward u (%, bingkai tampilan) untuk melawan
                                  # torsi tetap (batang berat sebelah / thrust beda)
 
@@ -239,10 +242,11 @@ class HardwareBackend:
         tampilan = s*mentah - offset  ->  mentah = s*(tampilan + offset)."""
         s = self._sign()
         sp_raw = s * (self.sp + self.offset)
+        cutoff = self.cutoff_on or not self.limit_on
         return self.send_command(
             f"P,{1 if on else 0},{sp_raw:.2f},{self.kp:.3f},{self.ki:.3f},"
             f"{self.kd:.3f},{int(s)},{self.cutoff_deg:.1f},"
-            f"{1 if self.cutoff_on else 0},{s * self.trim:.1f}\n")
+            f"{1 if cutoff else 0},{s * self.trim:.1f},{1 if self.limit_on else 0}\n")
 
     @staticmethod
     def thrust_n(pct):
