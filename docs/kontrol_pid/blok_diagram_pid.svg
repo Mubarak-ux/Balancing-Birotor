@@ -100,7 +100,7 @@
 
   <!-- anti-windup -->
   <path class="wg" d="M605,290 V316 H360 V294" marker-end="url(#arg)"/>
-  <text x="612" y="312" font-size="10.5" fill="#666">anti-windup: integrasi berhenti saat jenuh</text>
+  <text x="512" y="346" font-size="10.5" fill="#666">anti-windup: integrasi berhenti saat jenuh</text>
 
   <!-- mixer -->
   <path class="w" d="M650,260 H688" marker-end="url(#ar)"/>
@@ -139,7 +139,7 @@
   <text class="t b" x="1010" y="115" font-size="12">Soft-start (fase 1, t &lt; 1,7 s)</text>
   <text class="t s" x="1010" y="135">0 → Fmin dalam 1 s, tahan 0,7 s</text>
   <path class="wg" d="M1085,150 V198" marker-end="url(#arg)"/>
-  <text x="1092" y="182" font-size="10.5" fill="#666">gantikan output PID</text>
+  <text x="1078" y="182" font-size="10.5" fill="#666" text-anchor="end">gantikan output PID</text>
 
   <!-- penulis PWM -->
   <rect class="hw" x="1160" y="200" width="130" height="120" rx="6"/>
@@ -168,13 +168,15 @@
   <text class="t m" x="1530" y="288">τ ∝ (F_R−F_L)·L</text>
 
   <!-- pengaman -->
-  <rect class="saf" x="1160" y="64" width="430" height="104" rx="6"/>
-  <text x="1175" y="86" class="b" fill="#b91c1c">Pengaman → pidOff(): motor 0 %</text>
-  <text x="1175" y="106" class="s">• |θ̂| &gt; batas mati 29–33° (default 32°)</text>
-  <text x="1175" y="123" class="s">• tidak ada perintah GUI &gt; 500 ms (failsafe)</text>
-  <text x="1175" y="140" class="s">• data IMU tidak masuk &gt; 50 ms</text>
-  <text x="1175" y="157" class="s">• PID hanya boleh mulai jika |θ̂| ≤ 30°</text>
-  <path class="wr" d="M1225,168 V198" marker-end="url(#arr)"/>
+  <rect class="saf" x="1160" y="40" width="430" height="142" rx="6"/>
+  <text x="1175" y="60" class="b" fill="#b91c1c">Pengaman → pidOff(): PID mati, motor 0 %</text>
+  <text x="1175" y="80" class="s">• limit switch IO32/IO33 tertekan / kabel putus (debounce ≈ 6 ms)</text>
+  <text x="1186" y="96" class="s">terkunci sampai GUI kirim OFF (P,0) dan kedua switch bebas</text>
+  <text x="1175" y="112" class="s">• |θ̂| &gt; batas mati 29–33° (default 32°), bisa dimatikan dari GUI</text>
+  <text x="1175" y="128" class="s">• tidak ada perintah GUI &gt; 500 ms (failsafe)</text>
+  <text x="1175" y="144" class="s">• data IMU tidak masuk &gt; 50 ms</text>
+  <text x="1175" y="160" class="s">• syarat mulai: |θ̂| ≤ min(30°, batas mati − 1°), jika batas mati aktif</text>
+  <path class="wr" d="M1225,182 V198" marker-end="url(#arr)"/>
 
   <!-- sudut nyata ke IMU -->
   <path class="w" d="M1530,320 V468" marker-end="url(#ar)"/>
@@ -223,6 +225,6 @@
   <rect x="800" y="618" width="14" height="14" class="hw"/><text x="820" y="630" class="s">aktuator + plant</text>
 
   <text x="30" y="656" class="m">Hukum kontrol (fase 2):  u = sat±100( trim + Kp·e + I − Kd·θ̇ ),  e = θ_sp − θ̂,  I += Ki·e·dt  (×0,5 di luar ±6°, berhenti saat jenuh)</text>
-  <text x="30" y="678" class="s">Laju: baca IMU + filter + PID 500 Hz (dt ≈ 2 ms) · tulis PWM 200 Hz di core 0 · ESC membaca PWM 50 Hz · telemetri ke GUI 100 Hz · heartbeat GUI tiap ≤ 100 ms</text>
+  <text x="30" y="678" class="s">Laju: baca IMU + filter + PID 500 Hz (dt ≈ 2 ms) · tulis PWM 200 Hz di core 0 · ESC membaca PWM 50 Hz · telemetri ke GUI 100 Hz (kolom 16 = status limit) · heartbeat GUI tiap ≤ 100 ms</text>
   <text x="30" y="698" class="s">Gain dari GUI: Kp ≤ 5 %/°, Ki ≤ 3 %/(°·s), Kd ≤ 1,5 %/(°/s) · dir = ±1 menyamakan tanda bingkai GUI · θ positif = sisi kanan naik, u &gt; 0 → motor kanan naik</text>
 </svg>
